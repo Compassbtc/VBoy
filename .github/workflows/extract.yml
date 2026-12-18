@@ -1,5 +1,5 @@
 
-name: Extract VBoy ZIP
+name: Extract VBoy ZIP to Main Root
 
 on:
   push:
@@ -17,50 +17,70 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout main
         uses: actions/checkout@v4
 
-      - name: Extract ZIP safely
+      - name: Extract ZIP into repository root
         run: |
           python3 - <<'PY'
           import zipfile
-          from pathlib import Path
+          from pathlib import Path, PurePosixPath
 
           archive = Path("Vboy-main.zip")
-          destination = Path("extracted")
+          root = Path.cwd().resolve()
 
           if not archive.exists():
               raise SystemExit("ZIP file not found")
 
-          destination.mkdir(exist_ok=True)
-
           with zipfile.ZipFile(archive) as z:
-              for item in z.infolist():
-                  target = (destination / item.filename).resolve()
+              entries = []
 
-                  if not target.is_relative_to(destination.resolve()):
+              for item in z.infolist():
+                  path = PurePosixPath(item.filename)
+
+                  if path.is_absolute() or ".." in path.parts:
                       raise ValueError("Unsafe ZIP path detected")
 
+                  parts = path.parts
+
+                  if parts and parts[0] == "VBoy-main":
+                      parts = parts[1:]
+
+                  if not parts:
+                      continue
+
+                  target = (root / Path(*parts)).resolve()
+
+                  if not target.is_relative_to(root):
+                      raise ValueError("Unsafe extraction path")
+
+                  if target == archive.resolve():
+                      raise ValueError("ZIP cannot overwrite itself")
+
+                  entries.append((item, target))
+
+              for item, target in entries:
                   if item.is_dir():
                       target.mkdir(parents=True, exist_ok=True)
                   else:
                       target.parent.mkdir(parents=True, exist_ok=True)
-                      with z.open(item) as source, open(target, "wb") as output:
-                          output.write(source.read())
 
-          print("Extraction completed successfully")
+                      with z.open(item) as source:
+                          target.write_bytes(source.read())
+
+          print("Extracted ZIP contents into repository root")
           PY
 
-      - name: Commit extracted files
+      - name: Commit extracted files to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add extracted/
+          git add -A
 
           if ! git diff --cached --quiet; then
-            git commit -m "Extract VBoy ZIP contents"
-            git push
+            git commit -m "Extract VBoy project into main root"
+            git push origin main
           else
-            echo "No extracted changes to commit"
+            echo "No changes to commit"
           fi
