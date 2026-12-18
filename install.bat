@@ -7,20 +7,23 @@ set "CFG=%DIR%forwarder.config.json"
 
 net session >nul 2>&1 || ( echo Run this as Administrator. & pause & exit /b 1 )
 if not exist "%SCRIPT%" ( echo XWorm-TG-Forwarder.ps1 not found next to this file. & pause & exit /b 1 )
+
 if not exist "%CFG%" (
-  echo Copy forwarder.config.example.json to forwarder.config.json and fill Token + ChatId.
-  pause & exit /b 1
+  if exist "%DIR%forwarder.config.example.json" (
+    echo forwarder.config.json missing - creating from the example.
+    copy /y "%DIR%forwarder.config.example.json" "%CFG%" >nul
+  ) else (
+    echo forwarder.config.json missing and no example to copy from. & pause & exit /b 1
+  )
 )
-findstr /c:"AAH" "%CFG%" >nul || echo WARNING: Token still looks like a placeholder.
-findstr /c:"1234567890" "%CFG%" >nul || echo WARNING: ChatId still looks like a placeholder.
 
 echo Testing Telegram wiring...
 "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -SelfTest
 if errorlevel 1 ( echo. & echo Self-test failed - fix the config first. & pause & exit /b 1 )
 
-schtasks /create /tn "XWormTG" /sc onlogon /rl highest /f ^
- /tr "\"%PS%\" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%SCRIPT%\""
-if errorlevel 1 ( echo schtasks failed. & pause & exit /b 1 )
+echo Registering scheduled task...
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%DIR%install-task.ps1" -ScriptPath "%SCRIPT%"
+if errorlevel 1 ( echo. & echo Registration failed. & pause & exit /b 1 )
 
 schtasks /run /tn "XWormTG"
 echo.
