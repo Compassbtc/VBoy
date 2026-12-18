@@ -1,0 +1,15 @@
+{
+  "Token": "9223631772:AAEcpycojV6nGgmWp1hVx6YmsACy0pzkTQM",
+  "ChatId": "9175560320",
+  "WatchPath": [
+    "C:\\XWorm\\Panel\\Logs",
+    "C:\\XWorm\\Panel\\Clients"
+  ],
+  "Preset": "Creds",
+  "FilterRegex": "",
+  "IntervalSec": 10,
+  "FlushSec": 8,
+  "MaxMsgPerMin": 18,
+  "MaxBatchChars": 3400,
+  "AsFile": false
+}
